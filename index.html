@@ -1,0 +1,2643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TR-666 ZED // Hybrid Step Sequencer, Amen Slicer &amp; Chaos Engine</title>
+  <style>
+    :root {
+      --bg: #050506;
+      --chassis: #0b0b0e;
+      --panel: #111116;
+      --border: #2a2a35;
+      --fg: #f4f1ea;
+      --fg-dim: #8a8694;
+      --accent: #ff2244;
+      --accent-2: #ffaa00;
+      --accent-3: #00f0b5;
+      --step-off: #17171f;
+      --step-1: #ff2244;
+      --step-2: #ffaa00;
+      --step-3: #00f0b5;
+      --playhead: #ffffff;
+      --glow: rgba(255, 34, 68, 0.35);
+    }
+
+    [data-skin="acid"] {
+      --bg: #000000;
+      --chassis: #070700;
+      --panel: #0d0d02;
+      --border: #3a3a08;
+      --fg: #ffff00;
+      --fg-dim: #9e9e00;
+      --accent: #ffff00;
+      --accent-2: #ff8800;
+      --accent-3: #00ff88;
+      --step-off: #171703;
+      --step-1: #ffff00;
+      --step-2: #ff8800;
+      --step-3: #00ff88;
+      --playhead: #ffffff;
+      --glow: rgba(255, 255, 0, 0.32);
+    }
+
+    [data-skin="necrotic"] {
+      --bg: #030604;
+      --chassis: #070d09;
+      --panel: #0c1610;
+      --border: #1d3b29;
+      --fg: #66ffaa;
+      --fg-dim: #358c5d;
+      --accent: #00ff66;
+      --accent-2: #ccff00;
+      --accent-3: #ff2266;
+      --step-off: #0f1f16;
+      --step-1: #00ff66;
+      --step-2: #ccff00;
+      --step-3: #ff2266;
+      --playhead: #ffffff;
+      --glow: rgba(0, 255, 102, 0.3);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255, 34, 68, 0.08), transparent 55%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px),
+        var(--bg);
+      color: var(--fg);
+      font-family: "Courier New", Consolas, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1rem 0.75rem 2.5rem;
+      user-select: none;
+    }
+
+    .chassis {
+      width: 100%;
+      max-width: 1120px;
+      background: var(--chassis);
+      border: 2px solid var(--border);
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85), inset 0 0 24px rgba(0, 0, 0, 0.75);
+      padding: 0.95rem;
+      position: relative;
+    }
+
+    /* Brutalist Hardware Screws */
+    .chassis::before, .chassis::after {
+      content: "⊕";
+      position: absolute;
+      top: 6px;
+      font-size: 0.75rem;
+      color: var(--fg-dim);
+    }
+    .chassis::before { left: 8px; }
+    .chassis::after { right: 8px; }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      border-bottom: 2px solid var(--accent);
+      padding: 0.35rem 0.5rem 0.75rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .logo-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      font-size: 1.65rem;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      color: var(--accent);
+      text-shadow: 0 0 12px var(--glow);
+      line-height: 1;
+    }
+
+    .tag-pill {
+      font-size: 0.65rem;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 0.15rem 0.45rem;
+      letter-spacing: 0.1em;
+      font-weight: bold;
+    }
+
+    .sub-caption {
+      font-size: 0.67rem;
+      color: var(--fg-dim);
+      letter-spacing: 0.08em;
+      margin-top: 0.25rem;
+    }
+
+    .skin-bar {
+      display: flex;
+      gap: 0.35rem;
+      align-items: center;
+    }
+
+    /* Buttons & Inputs */
+    button {
+      background: var(--panel);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      padding: 0.38rem 0.68rem;
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: bold;
+      letter-spacing: 0.07em;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.08s ease;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 8px var(--glow);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #000000;
+      border-color: var(--accent);
+    }
+
+    button.chaos-btn {
+      border-color: var(--accent-2);
+      color: var(--accent-2);
+    }
+
+    button.chaos-btn:hover:not(:disabled) {
+      background: var(--accent-2);
+      color: #000000;
+    }
+
+    button.cyber-btn {
+      border-color: var(--accent-3);
+      color: var(--accent-3);
+    }
+
+    button.cyber-btn:hover:not(:disabled) {
+      background: var(--accent-3);
+      color: #000000;
+    }
+
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    select {
+      background: #000000;
+      color: var(--fg);
+      border: 1px solid var(--border);
+      padding: 0.34rem 0.45rem;
+      font-family: inherit;
+      font-size: 0.69rem;
+      font-weight: bold;
+      text-transform: uppercase;
+      outline: none;
+      cursor: pointer;
+    }
+
+    select:focus, select:hover {
+      border-color: var(--accent);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: var(--border);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px;
+      height: 13px;
+      background: var(--accent);
+      cursor: pointer;
+      border: 1px solid #000;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 11px;
+      height: 13px;
+      background: var(--accent);
+      cursor: pointer;
+      border: 1px solid #000;
+    }
+
+    /* Transport & Hybrid Machine Selector */
+    .transport-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.65rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .btn-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.38rem;
+      align-items: center;
+    }
+
+    .hybrid-box {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      border: 1px solid var(--accent-3);
+      padding: 0.28rem 0.55rem;
+      background: rgba(0, 240, 181, 0.05);
+    }
+
+    .hybrid-box label {
+      font-size: 0.65rem;
+      color: var(--accent-3);
+      font-weight: bold;
+      letter-spacing: 0.07em;
+    }
+
+    .bpm-box {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      border: 1px solid var(--border);
+      padding: 0.28rem 0.55rem;
+      min-width: 165px;
+    }
+
+    .bpm-box label {
+      font-size: 0.67rem;
+      color: var(--fg-dim);
+    }
+
+    .bpm-val {
+      font-size: 0.78rem;
+      font-weight: bold;
+      color: var(--accent);
+      min-width: 2.3rem;
+      text-align: right;
+    }
+
+    /* REC SESSION Bar */
+    .rec-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.65rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .rec-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      border-color: #ff2244;
+      color: #ff2244;
+    }
+
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff2244;
+      display: inline-block;
+    }
+
+    .rec-btn.recording {
+      background: #ff2244;
+      color: #000;
+      animation: blinkRec 0.7s infinite alternate;
+    }
+
+    .rec-btn.recording .rec-dot {
+      background: #000;
+    }
+
+    @keyframes blinkRec {
+      from { opacity: 1; }
+      to { opacity: 0.55; }
+    }
+
+    .rec-meter-box {
+      flex: 1;
+      min-width: 200px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.22rem;
+    }
+
+    .rec-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.62rem;
+      color: var(--fg-dim);
+    }
+
+    .rec-meta span:first-child {
+      color: var(--fg);
+    }
+
+    .bar-track {
+      height: 6px;
+      background: #000;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.05s linear;
+    }
+
+    /* Top Rack: 3-Column Engineering Grid */
+    .rack-3 {
+      display: grid;
+      grid-template-columns: 1.05fr 1.15fr 1.2fr;
+      gap: 0.65rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .module {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 0.6rem 0.72rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .mod-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.3rem;
+      margin-bottom: 0.55rem;
+      font-size: 0.68rem;
+      font-weight: bold;
+      letter-spacing: 0.09em;
+      color: var(--accent);
+    }
+
+    .mod-head span:last-child {
+      font-size: 0.58rem;
+      color: var(--fg-dim);
+      font-weight: normal;
+    }
+
+    .ctrl-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.45rem 0.65rem;
+    }
+
+    .ctrl-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.45rem 0.55rem;
+    }
+
+    .param {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .param-lbl {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.6rem;
+      color: var(--fg-dim);
+    }
+
+    .param-lbl b {
+      color: var(--fg);
+      font-weight: bold;
+    }
+
+    /* Master Bus Meters */
+    .bus-meters {
+      margin-top: 0.55rem;
+      padding-top: 0.45rem;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+    }
+
+    .m-row {
+      display: grid;
+      grid-template-columns: 82px 1fr 48px;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.59rem;
+      color: var(--fg-dim);
+    }
+
+    .m-row span:last-child {
+      text-align: right;
+      color: var(--fg);
+    }
+
+    .m-fill-comp { background: var(--accent-3); }
+    .m-fill-lim  { background: var(--accent-2); }
+    .m-fill-peak { background: var(--accent); }
+
+    /* Step Sequencer + Amen Break Matrix */
+    .matrix-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 0.65rem 0.72rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .matrix-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.55rem;
+      padding-bottom: 0.35rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.62rem;
+      color: var(--fg-dim);
+    }
+
+    .legend-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .chip-box {
+      width: 10px;
+      height: 10px;
+      display: inline-block;
+      border: 1px solid #000;
+    }
+
+    .channel-row {
+      display: grid;
+      grid-template-columns: 128px 92px 22px 22px 1fr;
+      gap: 0.36rem;
+      align-items: center;
+      margin-bottom: 0.36rem;
+    }
+
+    .channel-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .channel-row.amen-row {
+      padding-top: 0.35rem;
+      margin-top: 0.35rem;
+      border-top: 1px dashed var(--border);
+    }
+
+    .ch-info {
+      text-align: right;
+      padding-right: 0.2rem;
+      cursor: pointer;
+    }
+
+    .ch-info:hover .ch-name {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .ch-name {
+      font-size: 0.69rem;
+      font-weight: bold;
+      letter-spacing: 0.04em;
+      display: block;
+    }
+
+    .ch-sub {
+      font-size: 0.55rem;
+      color: var(--fg-dim);
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .ch-engine-sel {
+      width: 100%;
+      padding: 0.22rem 0.25rem;
+      font-size: 0.58rem;
+    }
+
+    .sq-btn {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      font-size: 0.6rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sq-btn.muted {
+      background: #222;
+      color: #666;
+      border-color: #333;
+    }
+
+    .sq-btn.soloed {
+      background: var(--accent-2);
+      color: #000;
+      border-color: var(--accent-2);
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 3px;
+    }
+
+    .step-cell {
+      aspect-ratio: 1;
+      min-height: 21px;
+      background: var(--step-off);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.04s ease, background 0.05s ease;
+    }
+
+    .step-cell:nth-child(4n+1) {
+      border-left: 2px solid var(--fg-dim);
+    }
+
+    .step-cell.s1 {
+      background: var(--step-1);
+      border-color: var(--step-1);
+    }
+
+    .step-cell.s2 {
+      background: var(--step-2);
+      border-color: var(--step-2);
+    }
+
+    .step-cell.s2::after {
+      content: "!";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.62rem;
+      font-weight: 900;
+      color: #000;
+    }
+
+    .step-cell.s3 {
+      background: var(--step-3);
+      border-color: var(--step-3);
+    }
+
+    .step-cell.s3::after {
+      content: "≡";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.65rem;
+      font-weight: 900;
+      color: #000;
+    }
+
+    .step-cell.playhead {
+      outline: 2px solid var(--playhead);
+      outline-offset: -2px;
+      box-shadow: 0 0 10px var(--glow);
+      z-index: 2;
+    }
+
+    /* Amen Break Dedicated Slice Pad Bank */
+    .amen-pads-bar {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 0.35rem;
+      margin-top: 0.55rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .amen-pad {
+      background: #09090d;
+      border: 1px solid var(--accent-3);
+      padding: 0.32rem 0.25rem;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 0.12rem;
+    }
+
+    .amen-pad:hover, .amen-pad.hit {
+      background: var(--accent-3);
+      color: #000;
+    }
+
+    .amen-pad span:first-child {
+      font-size: 0.62rem;
+      font-weight: bold;
+    }
+
+    .amen-pad span:last-child {
+      font-size: 0.53rem;
+      opacity: 0.8;
+    }
+
+    /* Bottom Rack: Ambient Space Drone + Telemetry Console */
+    .bottom-rack {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 0.65rem;
+    }
+
+    .drone-controls-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.45rem 0.6rem;
+    }
+
+    .console-log {
+      background: #040406;
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.6rem;
+      font-size: 0.62rem;
+      color: var(--accent-3);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.4rem;
+    }
+
+    .log-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      line-height: 1.35;
+    }
+
+    .cpu-badge {
+      font-size: 0.58rem;
+      color: var(--fg-dim);
+      border-top: 1px dashed var(--border);
+      padding-top: 0.3rem;
+    }
+
+    @media (max-width: 960px) {
+      .rack-3 { grid-template-columns: 1fr; }
+      .bottom-rack { grid-template-columns: 1fr; }
+      .amen-pads-bar { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    @media (max-width: 720px) {
+      .channel-row {
+        grid-template-columns: 88px 72px 20px 20px 1fr;
+        gap: 0.22rem;
+      }
+      .drone-controls-grid { grid-template-columns: repeat(2, 1fr); }
+      .step-cell { min-height: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="chassis">
+    <!-- HEADER -->
+    <div class="header">
+      <div>
+        <div class="logo-wrap">
+          <h1>TR-666 ZED</h1>
+          <span class="tag-pill">HYBRID STEP SYNTH // AMEN MPC SLICER // IDM CHAOS</span>
+        </div>
+        <div class="sub-caption">
+          Zero-Allocation AudioBuffer Pool · 808/909/MD/DX7/MPC-1000 Hybrid Engines · 3-Band EQ &rarr; Comp &rarr; -6dB Limiter
+        </div>
+      </div>
+      <div class="skin-bar">
+        <button id="skin-blood" class="active">666 CRIMSON</button>
+        <button id="skin-acid">ACID YELLOW</button>
+        <button id="skin-necrotic">NECROTIC CRT</button>
+      </div>
+    </div>
+
+    <!-- TRANSPORT & HYBRID MACHINE MORPH BAR -->
+    <div class="transport-strip">
+      <div class="btn-cluster">
+        <button id="btn-play">▶ PLAY</button>
+        <button id="btn-stop">■ STOP</button>
+        <button id="btn-clear">CLEAR</button>
+        <button id="btn-perm-voices" class="chaos-btn">⚡ PERMUTATE VOICES</button>
+        <button id="btn-perm-pattern" class="chaos-btn">⚄ PERMUTATE GROOVE</button>
+        <button id="btn-fx-chaos" class="cyber-btn">☢ FX MUTATION</button>
+        <button id="btn-hit-drift" class="active">DRIFT: ON</button>
+      </div>
+
+      <div class="hybrid-box">
+        <label>HYBRID EMULATION</label>
+        <select id="hybrid-preset">
+          <option value="zed666" selected>TR-666 ZED HYBRID (ALL)</option>
+          <option value="tr808">TR-808 ANALOG SUB + SNAP</option>
+          <option value="tr909">TR-909 PUNCH + 6-BIT CYMBALS</option>
+          <option value="md_sps1">ELEKTRON MACHINEDRUM FM</option>
+          <option value="mpc1000">AKAI MPC-1000 12-BIT CRUNCH</option>
+          <option value="dx7_glitch">YAMAHA DX7 INHARMONIC</option>
+        </select>
+      </div>
+
+      <div class="bpm-box">
+        <label>BPM</label>
+        <input type="range" id="tempo" min="60" max="220" value="148" />
+        <span class="bpm-val" id="bpm-display">148</span>
+      </div>
+    </div>
+
+    <!-- REC SESSION BAR (1/2/3/4 BARS -> 16-BIT MONO 44.1kHz WAV) -->
+    <div class="rec-strip">
+      <div class="btn-cluster">
+        <button id="btn-rec-session" class="rec-btn">
+          <span class="rec-dot"></span>REC SESSION
+        </button>
+        <select id="rec-bars">
+          <option value="1">1 BAR (16 STEPS)</option>
+          <option value="2" selected>2 BARS (32 STEPS)</option>
+          <option value="3">3 BARS (48 STEPS)</option>
+          <option value="4">4 BARS (64 STEPS)</option>
+        </select>
+        <button id="btn-export-wav" disabled>EXPORT WAV (16-BIT MONO 44.1kHz)</button>
+      </div>
+      <div class="rec-meter-box">
+        <div class="rec-meta">
+          <span id="rec-status-text">RECORDER ARMED · POST -6dB BRICKWALL LIMITER</span>
+          <span>PCM 16-BIT · MONO · 44100Hz</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="rec-progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOP 3-COLUMN ENGINEERING RACK -->
+    <div class="rack-3">
+      <!-- 1. IDM GLITCH & TRANSIENT SCULPTOR -->
+      <div class="module">
+        <div class="mod-head">
+          <span>IDM GLITCH &amp; TRANSIENT DSP</span>
+          <span id="seed-tag">SEED #01</span>
+        </div>
+        <div class="ctrl-grid-2">
+          <div class="param">
+            <div class="param-lbl"><span>TRANSIENT SNAP</span><b id="v-snap">82%</b></div>
+            <input type="range" id="m-snap" min="0" max="100" value="82" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>METALLIC FM</span><b id="v-metal">76%</b></div>
+            <input type="range" id="m-metal" min="0" max="100" value="76" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>DECAY GRIT</span><b id="v-grit">70%</b></div>
+            <input type="range" id="m-grit" min="0" max="100" value="70" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>MPC-1000 CRUSH</span><b id="v-crush">35%</b></div>
+            <input type="range" id="m-crush" min="0" max="100" value="35" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>MICRO SWING</span><b id="v-swing">14%</b></div>
+            <input type="range" id="m-swing" min="0" max="50" value="14" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>RATCHET PROB</span><b id="v-ratchet">25%</b></div>
+            <input type="range" id="m-ratchet" min="0" max="100" value="25" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. MASTER 3-BAND EQ -->
+      <div class="module">
+        <div class="mod-head">
+          <span>MASTER 3-BAND EQ</span>
+          <span>LOW 110Hz · MID 1.4kHz · HIGH 6.8kHz</span>
+        </div>
+        <div class="ctrl-grid-3">
+          <div class="param">
+            <div class="param-lbl"><span>LOW GAIN</span><b id="v-eq-low">+2.5 dB</b></div>
+            <input type="range" id="eq-low" min="-15" max="15" step="0.5" value="2.5" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>MID GAIN</span><b id="v-eq-mid">-1.0 dB</b></div>
+            <input type="range" id="eq-mid" min="-15" max="15" step="0.5" value="-1.0" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>HIGH GAIN</span><b id="v-eq-high">+3.5 dB</b></div>
+            <input type="range" id="eq-high" min="-15" max="15" step="0.5" value="3.5" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>LOW FREQ</span><b id="v-eq-lf">110 Hz</b></div>
+            <input type="range" id="eq-lf" min="50" max="260" step="5" value="110" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>MID Q / FREQ</span><b id="v-eq-mf">1.4 kHz</b></div>
+            <input type="range" id="eq-mf" min="400" max="3800" step="50" value="1400" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>HIGH SHELF</span><b id="v-eq-hf">6.8 kHz</b></div>
+            <input type="range" id="eq-hf" min="3500" max="12000" step="100" value="6800" />
+          </div>
+        </div>
+        <div class="bus-meters" style="margin-top:0.5rem;">
+          <div class="m-row">
+            <span>SIGNAL CHAIN</span>
+            <span style="grid-column: span 2; color: var(--accent-3); text-align:right;">
+              3-BAND EQ &rarr; BUS COMP &rarr; -6.0dB LIMITER
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. MASTER COMPRESSOR -> LIMITER (-6dB) -->
+      <div class="module">
+        <div class="mod-head">
+          <span>COMP &rarr; LIMITER (-6dB)</span>
+          <span>BRICKWALL CEILING LOCKED</span>
+        </div>
+        <div class="ctrl-grid-2">
+          <div class="param">
+            <div class="param-lbl"><span>COMP THRESH</span><b id="v-comp-th">-18 dB</b></div>
+            <input type="range" id="comp-th" min="-40" max="0" step="1" value="-18" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>COMP RATIO</span><b id="v-comp-rat">6.0:1</b></div>
+            <input type="range" id="comp-rat" min="1" max="20" step="0.5" value="6" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>LIMITER CEIL</span><b id="v-lim-ceil">-6.0 dB</b></div>
+            <input type="range" id="lim-ceil" min="-12" max="-0.5" step="0.1" value="-6.0" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>BUS DRIVE</span><b id="v-bus-drive">110%</b></div>
+            <input type="range" id="bus-drive" min="50" max="180" step="5" value="110" />
+          </div>
+        </div>
+
+        <div class="bus-meters">
+          <div class="m-row">
+            <span>COMP GR</span>
+            <div class="bar-track"><div class="bar-fill m-fill-comp" id="m-comp-gr"></div></div>
+            <span id="r-comp-gr">0.0 dB</span>
+          </div>
+          <div class="m-row">
+            <span>LIMITER GR</span>
+            <div class="bar-track"><div class="bar-fill m-fill-lim" id="m-lim-gr"></div></div>
+            <span id="r-lim-gr">0.0 dB</span>
+          </div>
+          <div class="m-row">
+            <span>MASTER OUT</span>
+            <div class="bar-track"><div class="bar-fill m-fill-peak" id="m-peak"></div></div>
+            <span id="r-peak">-&infin; dB</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10-TRACK HYBRID STEP SEQUENCER + AMEN BREAK SLICER MATRIX -->
+    <div class="matrix-panel">
+      <div class="matrix-legend">
+        <div class="legend-chips">
+          <span class="chip"><span class="chip-box" style="background:var(--step-1)"></span>1x = HIT</span>
+          <span class="chip"><span class="chip-box" style="background:var(--step-2)"></span>2x = ACCENT (+DRIVE)</span>
+          <span class="chip"><span class="chip-box" style="background:var(--step-3)"></span>3x = IDM RATCHET BURST</span>
+          <span class="chip">4x = OFF</span>
+        </div>
+        <div>CLICK TRACK LABEL TO AUDITION &amp; MUTATE · SELECT ENGINE PER TRACK</div>
+      </div>
+
+      <div id="sequencer-rows"></div>
+
+      <!-- DIRECT MPC-1000 STYLE AMEN BREAK ONESHOT SLICE TRIGGER PADS -->
+      <div class="amen-pads-bar" id="amen-pads-bar"></div>
+    </div>
+
+    <!-- BOTTOM RACK: AMBIENT SPACE DRONE + TELEMETRY -->
+    <div class="bottom-rack">
+      <div class="module">
+        <div class="mod-head">
+          <span>AMBIENT SPACE DRONE SYNTH LEAD</span>
+          <div class="btn-cluster">
+            <button id="btn-drone-toggle">DRONE: OFF</button>
+            <button id="btn-drone-mutate" class="cyber-btn">MUTATE DRONE</button>
+          </div>
+        </div>
+        <div class="drone-controls-grid">
+          <div class="param">
+            <div class="param-lbl"><span>ROOT PITCH</span><b id="v-dr-note">C2</b></div>
+            <select id="dr-root">
+              <option value="32.70">C1 · SUB ABYSS</option>
+              <option value="36.71">D1 · DARK DORIAN</option>
+              <option value="41.20">E1 · PHRYGIAN</option>
+              <option value="49.00">G1 · ORBITAL</option>
+              <option value="55.00">A1 · MINOR VOID</option>
+              <option value="65.41" selected>C2 · SPACE LEAD</option>
+              <option value="73.42">D2 · NEBULA</option>
+              <option value="82.41">E2 · GLASS</option>
+            </select>
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>VOICING</span><b id="v-dr-chord">MIN9</b></div>
+            <select id="dr-chord">
+              <option value="sub">SUB OCTAVE</option>
+              <option value="fifth">DARK 5TH</option>
+              <option value="min9" selected>MINOR 9TH</option>
+              <option value="sus4">SUS4 SPACE</option>
+              <option value="tritone">TRITONE VOID</option>
+            </select>
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>DRONE LEVEL</span><b id="v-dr-lvl">38%</b></div>
+            <input type="range" id="dr-lvl" min="0" max="100" value="38" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>DETUNE</span><b id="v-dr-det">26 ct</b></div>
+            <input type="range" id="dr-det" min="0" max="60" value="26" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>SHIMMER LPF</span><b id="v-dr-cut">880 Hz</b></div>
+            <input type="range" id="dr-cut" min="140" max="4200" value="880" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>SPACE VERB</span><b id="v-dr-spc">76%</b></div>
+            <input type="range" id="dr-spc" min="0" max="100" value="76" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>LFO DRIFT</span><b id="v-dr-lfo">0.09 Hz</b></div>
+            <input type="range" id="dr-lfo" min="0.02" max="0.8" step="0.01" value="0.09" />
+          </div>
+          <div class="param">
+            <div class="param-lbl"><span>TUBE WARMTH</span><b id="v-dr-wrm">35%</b></div>
+            <input type="range" id="dr-wrm" min="0" max="100" value="35" />
+          </div>
+        </div>
+      </div>
+
+      <div class="console-log">
+        <div class="log-lines" id="telemetry-log">
+          <div>&gt; TR-666 ZED KERNEL ONLINE.</div>
+          <div>&gt; PRE-BAKED WAVETABLE &amp; AMEN SLICE POOL INITIALIZED (ZERO GC SPIKES).</div>
+          <div>&gt; MASTER CHAIN: 3-BAND EQ &rarr; BUS COMP &rarr; -6.0dB BRICKWALL LIMITER.</div>
+        </div>
+        <div class="cpu-badge">
+          EFFICIENCY CORE: SHARED CURVE CACHE + PRE-RENDERED AMEN SLICES + LOOKAHEAD SCHEDULER
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ─────────────────────────────────────────────────────────────────────────
+    // 1. SKIN SWITCHER
+    // ─────────────────────────────────────────────────────────────────────────
+    const skinBtns = {
+      blood: document.getElementById("skin-blood"),
+      acid: document.getElementById("skin-acid"),
+      necrotic: document.getElementById("skin-necrotic")
+    };
+
+    function applySkin(name) {
+      if (name === "blood") {
+        document.documentElement.removeAttribute("data-skin");
+      } else {
+        document.documentElement.setAttribute("data-skin", name);
+      }
+      Object.entries(skinBtns).forEach(([k, btn]) => btn.classList.toggle("active", k === name));
+    }
+
+    skinBtns.blood.addEventListener("click", () => applySkin("blood"));
+    skinBtns.acid.addEventListener("click", () => applySkin("acid"));
+    skinBtns.necrotic.addEventListener("click", () => applySkin("necrotic"));
+
+    function logTelemetry(msg) {
+      const box = document.getElementById("telemetry-log");
+      const line = document.createElement("div");
+      line.textContent = `> ${msg}`;
+      box.appendChild(line);
+      while (box.children.length > 4) box.removeChild(box.firstChild);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 2. RADICAL EFFICIENCY: ZERO-ALLOCATION WAVESHAPER CURVE CACHE
+    // ─────────────────────────────────────────────────────────────────────────
+    const curveCache = new Map();
+    function getCachedCurve(amount, mode = "tanh") {
+      const qAmt = Math.round(amount / 4) * 4;
+      const key = `${mode}_${qAmt}`;
+      if (curveCache.has(key)) return curveCache.get(key);
+      const n = 256;
+      const curve = new Float32Array(n);
+      const k = Math.max(1, qAmt);
+      for (let i = 0; i < n; i++) {
+        const x = (i * 2) / (n - 1) - 1;
+        if (mode === "fold") {
+          curve[i] = Math.sin(x * (1 + k * 0.085));
+        } else if (mode === "crush") {
+          const steps = Math.max(4, 32 - Math.floor(k * 0.35));
+          curve[i] = Math.round(x * steps) / steps;
+        } else {
+          curve[i] = ((Math.PI + k) * x) / (Math.PI + k * Math.abs(x));
+        }
+      }
+      curveCache.set(key, curve);
+      return curve;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 3. TRACKS & HYBRID SEQUENCER CONFIGURATION
+    //    8 Hybrid Synth Tracks + 2 Dedicated AMEN BREAK Sliced Oneshot Tracks
+    // ─────────────────────────────────────────────────────────────────────────
+    const TRACKS = [
+      { id: "bd", name: "01 · SUB/KICK",  type: "synth", engine: "tr808" },
+      { id: "sd", name: "02 · SNARE/RIM", type: "synth", engine: "tr909" },
+      { id: "lt", name: "03 · LOW/ZAP",   type: "synth", engine: "md_sps1" },
+      { id: "mt", name: "04 · MID/FM",    type: "synth", engine: "dx7_glitch" },
+      { id: "ht", name: "05 · HIGH/PING", type: "synth", engine: "md_sps1" },
+      { id: "ch", name: "06 · HAT/SHARD", type: "synth", engine: "tr909" },
+      { id: "oh", name: "07 · OPEN/CYM",  type: "synth", engine: "mpc1000" },
+      { id: "cp", name: "08 · CLAP/SNAP", type: "synth", engine: "tr808" },
+      { id: "am1", name: "09 · AMEN SLICE A", type: "amen", engine: "mpc1000" },
+      { id: "am2", name: "10 · AMEN SLICE B", type: "amen", engine: "sp1200" }
+    ];
+
+    const ENGINE_OPTIONS_SYNTH = [
+      { val: "tr808",      label: "TR-808" },
+      { val: "tr909",      label: "TR-909" },
+      { val: "md_sps1",    label: "M-DRUM" },
+      { val: "mpc1000",    label: "MPC-1K" },
+      { val: "dx7_glitch", label: "DX7-FM" }
+    ];
+
+    const ENGINE_OPTIONS_AMEN = [
+      { val: "mpc1000", label: "MPC-1000" },
+      { val: "sp1200",  label: "SP-1200" },
+      { val: "s950",    label: "AKAI S950" },
+      { val: "amiga",   label: "AMIGA 8B" },
+      { val: "redux",   label: "ZED-SHRED" }
+    ];
+
+    const AMEN_SLICES = [
+      { id: 0, code: "SL-01", name: "AMEN KICK 1",    pitch: 1.0,  rev: false, dur: 0.22 },
+      { id: 1, code: "SL-02", name: "AMEN KICK 2",    pitch: 0.96, rev: false, dur: 0.20 },
+      { id: 2, code: "SL-03", name: "AMEN SNARE 1",   pitch: 1.0,  rev: false, dur: 0.24 },
+      { id: 3, code: "SL-04", name: "GHOST SHUFFLE",  pitch: 1.08, rev: false, dur: 0.14 },
+      { id: 4, code: "SL-05", name: "RIDE + SNARE",   pitch: 1.02, rev: false, dur: 0.26 },
+      { id: 5, code: "SL-06", name: "HAT/RIDE CHOP",  pitch: 1.15, rev: false, dur: 0.15 },
+      { id: 6, code: "SL-07", name: "CRASH/ROLL",     pitch: 0.92, rev: false, dur: 0.34 },
+      { id: 7, code: "SL-08", name: "REV SNARE PULL", pitch: 1.05, rev: true,  dur: 0.25 }
+    ];
+
+    const FX_LIST = ["RING MOD", "FOLDBACK", "BITCRUSH", "COMB METAL", "STUTTER", "SLAP ECHO", "FREQ SHIFT"];
+
+    function createInitialDNA() {
+      return [
+        { baseFreq: 50,   pitchDrop: 3.6, fmRatio: 1.414, fmIndex: 120, decay: 0.38, drive: 40, metalMix: 0.30 },
+        { baseFreq: 192,  pitchDrop: 1.9, fmRatio: 2.756, fmIndex: 300, decay: 0.18, drive: 50, metalMix: 0.68 },
+        { baseFreq: 94,   pitchDrop: 1.7, fmRatio: 1.732, fmIndex: 240, decay: 0.23, drive: 44, metalMix: 0.62 },
+        { baseFreq: 152,  pitchDrop: 1.5, fmRatio: 2.414, fmIndex: 330, decay: 0.20, drive: 48, metalMix: 0.75 },
+        { baseFreq: 245,  pitchDrop: 1.4, fmRatio: 3.141, fmIndex: 410, decay: 0.15, drive: 52, metalMix: 0.82 },
+        { baseFreq: 5600, pitchDrop: 1.1, fmRatio: 1.618, fmIndex: 440, decay: 0.045,drive: 58, metalMix: 0.92 },
+        { baseFreq: 4900, pitchDrop: 1.15,fmRatio: 2.236, fmIndex: 470, decay: 0.27, drive: 54, metalMix: 0.90 },
+        { baseFreq: 1380, pitchDrop: 1.25,fmRatio: 1.91,  fmIndex: 360, decay: 0.19, drive: 62, metalMix: 0.80 },
+        { baseFreq: 110,  pitchDrop: 1.0, fmRatio: 1.0,   fmIndex: 0,   decay: 0.24, drive: 35, metalMix: 0.50 },
+        { baseFreq: 110,  pitchDrop: 1.0, fmRatio: 1.0,   fmIndex: 0,   decay: 0.24, drive: 42, metalMix: 0.65 }
+      ];
+    }
+
+    let voiceDNA = createInitialDNA();
+    let kitSeed = 1;
+
+    // Sequencer Pattern: 0 = Off, 1 = Hit, 2 = Accent, 3 = IDM Ratchet
+    const STEPS = 16;
+    const pattern = TRACKS.map(() => Array(STEPS).fill(0));
+    // Which Amen slice index (0..7) is assigned to each step on tracks 8 and 9
+    const amenStepSlice = [
+      [0, 5, 2, 3, 1, 5, 2, 4, 0, 3, 2, 5, 6, 3, 2, 7],
+      [4, 3, 5, 7, 2, 3, 6, 5, 4, 7, 3, 2, 5, 6, 7, 2]
+    ];
+
+    const muted = TRACKS.map(() => false);
+    const soloed = TRACKS.map(() => false);
+    const trackFX = TRACKS.map(() => ({ name: null, params: {} }));
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 4. STATE & PARAMETERS
+    // ─────────────────────────────────────────────────────────────────────────
+    let audioCtx = null;
+    let isPlaying = false;
+    let currentStep = 0;
+    let nextNoteTime = 0;
+    let timerID = null;
+    let tempo = 148;
+    let hitDrift = true;
+    const lookahead = 20;
+    const scheduleAhead = 0.09;
+
+    const macros = {
+      snap: 0.82,
+      metal: 0.76,
+      grit: 0.70,
+      crush: 0.35,
+      swing: 0.14,
+      ratchet: 0.25
+    };
+
+    const masterParams = {
+      eqLow: 2.5,
+      eqMid: -1.0,
+      eqHigh: 3.5,
+      eqLowFreq: 110,
+      eqMidFreq: 1400,
+      eqHighFreq: 6800,
+      compThresh: -18,
+      compRatio: 6.0,
+      limCeil: -6.0,
+      busDrive: 1.10
+    };
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 5. MASTER AUDIO CHAIN:
+    //    masterBus -> 3-BAND EQ (LowShelf -> Peaking -> HighShelf)
+    //              -> COMPRESSOR -> MAKEUP -> LIMITER (-6dB) -> ANALYSER -> OUT
+    // ─────────────────────────────────────────────────────────────────────────
+    let masterBus = null;
+    let eqLowNode = null;
+    let eqMidNode = null;
+    let eqHighNode = null;
+    let busDriveNode = null;
+    let busCompNode = null;
+    let compMakeupNode = null;
+    let brickwallLimiterNode = null;
+    let masterAnalyser = null;
+    let analyserBuf = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        masterBus = audioCtx.createGain();
+        masterBus.gain.value = 0.92;
+
+        // 3-BAND MASTER EQ
+        eqLowNode = audioCtx.createBiquadFilter();
+        eqLowNode.type = "lowshelf";
+        eqLowNode.frequency.value = masterParams.eqLowFreq;
+        eqLowNode.gain.value = masterParams.eqLow;
+
+        eqMidNode = audioCtx.createBiquadFilter();
+        eqMidNode.type = "peaking";
+        eqMidNode.frequency.value = masterParams.eqMidFreq;
+        eqMidNode.Q.value = 1.15;
+        eqMidNode.gain.value = masterParams.eqMid;
+
+        eqHighNode = audioCtx.createBiquadFilter();
+        eqHighNode.type = "highshelf";
+        eqHighNode.frequency.value = masterParams.eqHighFreq;
+        eqHighNode.gain.value = masterParams.eqHigh;
+
+        // Pre-Comp Drive
+        busDriveNode = audioCtx.createGain();
+        busDriveNode.gain.value = masterParams.busDrive;
+
+        // Master Bus Compressor
+        busCompNode = audioCtx.createDynamicsCompressor();
+        busCompNode.threshold.value = masterParams.compThresh;
+        busCompNode.knee.value = 6;
+        busCompNode.ratio.value = masterParams.compRatio;
+        busCompNode.attack.value = 0.003;
+        busCompNode.release.value = 0.095;
+
+        compMakeupNode = audioCtx.createGain();
+        compMakeupNode.gain.value = 1.25;
+
+        // Brickwall Limiter (-6.0dB default ceiling)
+        brickwallLimiterNode = audioCtx.createDynamicsCompressor();
+        brickwallLimiterNode.threshold.value = masterParams.limCeil;
+        brickwallLimiterNode.knee.value = 0;
+        brickwallLimiterNode.ratio.value = 20;
+        brickwallLimiterNode.attack.value = 0.0005;
+        brickwallLimiterNode.release.value = 0.04;
+
+        masterAnalyser = audioCtx.createAnalyser();
+        masterAnalyser.fftSize = 256;
+        analyserBuf = new Float32Array(masterAnalyser.fftSize);
+
+        // Wire Chain: masterBus -> EQ Low -> EQ Mid -> EQ High -> Drive -> Comp -> Makeup -> Limiter -> Analyser -> Out
+        masterBus.connect(eqLowNode);
+        eqLowNode.connect(eqMidNode);
+        eqMidNode.connect(eqHighNode);
+        eqHighNode.connect(busDriveNode);
+        busDriveNode.connect(busCompNode);
+        busCompNode.connect(compMakeupNode);
+        compMakeupNode.connect(brickwallLimiterNode);
+        brickwallLimiterNode.connect(masterAnalyser);
+        masterAnalyser.connect(audioCtx.destination);
+
+        // Pre-bake shared noise & 8 Amen Break sampler slices once
+        buildSharedNoiseBuffer();
+        buildAmenSliceBuffers();
+        setupSessionRecorderTap();
+        startMasterMeters();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function updateMasterChain() {
+      if (!audioCtx || !eqLowNode) return;
+      const now = audioCtx.currentTime;
+      eqLowNode.gain.setTargetAtTime(masterParams.eqLow, now, 0.015);
+      eqLowNode.frequency.setTargetAtTime(masterParams.eqLowFreq, now, 0.015);
+      eqMidNode.gain.setTargetAtTime(masterParams.eqMid, now, 0.015);
+      eqMidNode.frequency.setTargetAtTime(masterParams.eqMidFreq, now, 0.015);
+      eqHighNode.gain.setTargetAtTime(masterParams.eqHigh, now, 0.015);
+      eqHighNode.frequency.setTargetAtTime(masterParams.eqHighFreq, now, 0.015);
+
+      busDriveNode.gain.setTargetAtTime(masterParams.busDrive, now, 0.015);
+      busCompNode.threshold.setTargetAtTime(masterParams.compThresh, now, 0.015);
+      busCompNode.ratio.setTargetAtTime(masterParams.compRatio, now, 0.015);
+      const makeup = 1 + Math.max(0, (-masterParams.compThresh - 10) * 0.02);
+      compMakeupNode.gain.setTargetAtTime(makeup, now, 0.02);
+      brickwallLimiterNode.threshold.setTargetAtTime(masterParams.limCeil, now, 0.01);
+    }
+
+    function startMasterMeters() {
+      const cFill = document.getElementById("m-comp-gr");
+      const cRead = document.getElementById("r-comp-gr");
+      const lFill = document.getElementById("m-lim-gr");
+      const lRead = document.getElementById("r-lim-gr");
+      const pFill = document.getElementById("m-peak");
+      const pRead = document.getElementById("r-peak");
+
+      function loop() {
+        if (audioCtx && busCompNode && brickwallLimiterNode && masterAnalyser) {
+          const cGr = Math.abs(Math.min(0, busCompNode.reduction || 0));
+          cFill.style.width = Math.min(100, (cGr / 18) * 100) + "%";
+          cRead.textContent = cGr.toFixed(1) + " dB";
+
+          const lGr = Math.abs(Math.min(0, brickwallLimiterNode.reduction || 0));
+          lFill.style.width = Math.min(100, (lGr / 14) * 100) + "%";
+          lRead.textContent = lGr.toFixed(1) + " dB";
+
+          masterAnalyser.getFloatTimeDomainData(analyserBuf);
+          let peak = 0;
+          for (let i = 0; i < analyserBuf.length; i++) {
+            const a = Math.abs(analyserBuf[i]);
+            if (a > peak) peak = a;
+          }
+          const db = peak > 0.00001 ? 20 * Math.log10(peak) : -60;
+          const pct = Math.max(0, Math.min(100, ((db + 42) / 42) * 100));
+          pFill.style.width = pct + "%";
+          pRead.textContent = db <= -58 ? "-∞ dB" : db.toFixed(1) + " dB";
+        }
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 6. PRE-BAKED NOISE & "THE AMEN BREAK" SLICED ONESHOT POOL (MPC-1000 / SP-1200)
+    // ─────────────────────────────────────────────────────────────────────────
+    let sharedNoiseBuffer = null;
+    function buildSharedNoiseBuffer() {
+      if (sharedNoiseBuffer || !audioCtx) return sharedNoiseBuffer;
+      const len = audioCtx.sampleRate * 1.5;
+      sharedNoiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const d = sharedNoiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      return sharedNoiseBuffer;
+    }
+
+    // Synthesize authentic high-punch 1969 Winstons Amen Break drum kit slices into AudioBuffers
+    // so triggering any slice is a zero-CPU-overhead AudioBufferSourceNode playback!
+    const amenSliceBuffers = [];
+
+    function buildAmenSliceBuffers() {
+      if (amenSliceBuffers.length > 0 || !audioCtx) return;
+      const sr = audioCtx.sampleRate;
+
+      AMEN_SLICES.forEach((slice) => {
+        const len = Math.floor(sr * slice.dur);
+        const buf = audioCtx.createBuffer(1, len, sr);
+        const out = buf.getChannelData(0);
+
+        // Deterministic PRNG per slice for crisp vintage breakbeat air & vinyl grit
+        let seed = (slice.id + 1) * 7919;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646 * 2 - 1;
+        };
+
+        let phase = 0;
+        let ridePhase1 = 0;
+        let ridePhase2 = 0;
+        let lpState = 0;
+        let hpState = 0;
+        let prevIn = 0;
+
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          const normT = i / len;
+          const noise = rand();
+
+          // Ride cymbal metallic bell harmonics present across the entire Amen Break
+          ridePhase1 += (2 * Math.PI * 5870) / sr;
+          ridePhase2 += (2 * Math.PI * 8450) / sr;
+          const rideEnv = Math.exp(-t * 11) * (slice.id === 4 || slice.id === 5 || slice.id === 6 ? 0.42 : 0.16);
+          const rideSig = (Math.sign(Math.sin(ridePhase1)) * 0.5 + Math.sign(Math.sin(ridePhase2)) * 0.5 + noise * 0.6) * rideEnv;
+
+          let bodySig = 0;
+          if (slice.id === 0 || slice.id === 1) {
+            // AMEN KICK 1 & 2: Woody Ludwig kick punch + room air
+            const kFreq = (slice.id === 0 ? 132 : 122) * Math.exp(-t * 28) + 46;
+            phase += (2 * Math.PI * kFreq) / sr;
+            const kEnv = Math.exp(-t * 14);
+            const beater = Math.exp(-t * 180) * noise * 0.55;
+            bodySig = (Math.sin(phase) * 0.95 + Math.tanh(Math.sin(phase) * 2.1) * 0.35) * kEnv + beater;
+          } else if (slice.id === 2 || slice.id === 4 || slice.id === 7) {
+            // AMEN SNARE 1, RIDE+SNARE, REV SNARE: Signature crisp Ludwig snare snap + wire rattle
+            const sFreq = 215 * Math.exp(-t * 32) + 158;
+            phase += (2 * Math.PI * sFreq) / sr;
+            const shellEnv = Math.exp(-t * 22);
+            const wireEnv = Math.exp(-t * 13.5);
+            const crack = Math.exp(-t * 140) * 0.8;
+            bodySig = Math.sin(phase) * shellEnv * 0.68 + noise * wireEnv * 0.78 + crack * noise;
+          } else if (slice.id === 3) {
+            // GHOST SHUFFLE: Tight syncopated ghost snare tick
+            const gFreq = 240 * Math.exp(-t * 45) + 175;
+            phase += (2 * Math.PI * gFreq) / sr;
+            bodySig = (Math.sin(phase) * 0.45 + noise * 0.65) * Math.exp(-t * 30);
+          } else if (slice.id === 5 || slice.id === 6) {
+            // HAT/RIDE CHOP & CRASH ROLL
+            const crashEnv = slice.id === 6 ? Math.exp(-t * 7.5) : Math.exp(-t * 24);
+            bodySig = noise * crashEnv * 0.72;
+          }
+
+          let raw = bodySig + rideSig;
+
+          // Subtle room ambience & tape saturation
+          lpState += 0.38 * (raw - lpState);
+          hpState = raw - prevIn + 0.96 * hpState;
+          prevIn = raw;
+          let sample = Math.tanh((lpState * 0.65 + hpState * 0.55) * 1.75);
+
+          // Fade edges 2ms to prevent clicks
+          const fadeSamples = Math.floor(sr * 0.002);
+          if (i < fadeSamples) sample *= i / fadeSamples;
+          if (i > len - fadeSamples) sample *= (len - i) / fadeSamples;
+
+          out[i] = sample;
+        }
+
+        if (slice.rev) {
+          out.reverse();
+        }
+        amenSliceBuffers.push(buf);
+      });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 7. HYBRID DRUM & AMEN SYNTHESIS ENGINE
+    //    Supports TR-808, TR-909, Machinedrum FM, MPC-1000 12-bit, DX7, SP-1200
+    // ─────────────────────────────────────────────────────────────────────────
+    function triggerTransientClick(ctx, time, intensity, freq = 3600) {
+      if (intensity <= 0.02) return null;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const hp = ctx.createBiquadFilter();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, time);
+      osc.frequency.exponentialRampToValueAtTime(130, time + 0.012);
+      hp.type = "highpass";
+      hp.frequency.value = 950;
+      gain.gain.setValueAtTime(0.68 * intensity, time);
+      gain.gain.exponentialRampToValueAtTime(0.0008, time + 0.015);
+      osc.connect(hp);
+      hp.connect(gain);
+      osc.start(time);
+      osc.stop(time + 0.018);
+      return gain;
+    }
+
+    function triggerMetallicBank(ctx, time, baseFreq, decay, gainLevel, metalAmt, mode = "md_sps1") {
+      const mix = ctx.createGain();
+      const ratios = mode === "tr808"
+        ? [1.0, 1.483, 1.932, 2.546, 2.630, 3.843] // Classic 808 6-oscillator Schmitt trigger ratios
+        : mode === "dx7_glitch"
+          ? [1.0, 1.414, 2.828, 4.123, 5.656, 7.071]
+          : [1.0, 1.4142, 1.732, 2.236, 2.828, 3.316];
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(Math.min(12500, baseFreq * 1.3), time);
+      bp.Q.value = 1.5 + metalAmt * 3.8;
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(gainLevel * (0.35 + metalAmt * 0.9), time);
+      env.gain.exponentialRampToValueAtTime(0.0008, time + Math.max(0.025, decay));
+
+      ratios.forEach((r, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx % 2 === 0 ? "square" : "sawtooth";
+        osc.frequency.setValueAtTime(Math.min(14500, baseFreq * r), time);
+        osc.connect(mix);
+        osc.start(time);
+        osc.stop(time + decay + 0.02);
+      });
+
+      mix.gain.value = 0.16;
+      mix.connect(bp);
+      bp.connect(env);
+      return env;
+    }
+
+    function playAmenSlice(trackIdx, stepIdx, time, accentMult = 1.0) {
+      const ctx = ensureAudio();
+      buildAmenSliceBuffers();
+
+      const amenRowIndex = trackIdx === 8 ? 0 : 1;
+      const sliceIdx = amenStepSlice[amenRowIndex][stepIdx % 16];
+      const sliceMeta = AMEN_SLICES[sliceIdx];
+      const buffer = amenSliceBuffers[sliceIdx];
+      if (!buffer) return null;
+
+      const engine = TRACKS[trackIdx].engine;
+      const drift = hitDrift ? (Math.random() - 0.5) * 0.09 : 0;
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      // Engine-specific pitch & sampler character
+      let pitchMult = sliceMeta.pitch * (1 + drift);
+      if (engine === "sp1200") pitchMult *= 0.93;
+      if (engine === "s950") pitchMult *= 1.04;
+      if (engine === "redux") pitchMult *= (Math.random() < 0.35 ? 1.5 : 0.78);
+      src.playbackRate.setValueAtTime(pitchMult, time);
+
+      // Sampler Anti-Aliasing Filter + 12-bit / 8-bit Waveshaper
+      const filter = ctx.createBiquadFilter();
+      if (engine === "sp1200") {
+        filter.type = "lowpass";
+        filter.frequency.value = 5400;
+        filter.Q.value = 2.4;
+      } else if (engine === "mpc1000") {
+        filter.type = "peaking";
+        filter.frequency.value = 2800;
+        filter.Q.value = 1.4;
+        filter.gain.value = 5.5;
+      } else if (engine === "amiga") {
+        filter.type = "lowpass";
+        filter.frequency.value = 4200;
+        filter.Q.value = 1.8;
+      } else {
+        filter.type = "highpass";
+        filter.frequency.value = 75;
+      }
+
+      const shaper = ctx.createWaveShaper();
+      const crushLevel = (engine === "amiga" || engine === "sp1200" ? 55 : 22) + macros.crush * 65 + macros.grit * 30;
+      shaper.curve = getCachedCurve(crushLevel, engine === "redux" ? "fold" : "crush");
+
+      const env = ctx.createGain();
+      const dur = Math.max(0.05, sliceMeta.dur * (0.75 + macros.grit * 0.45));
+      env.gain.setValueAtTime(0.95 * accentMult, time);
+      env.gain.setValueAtTime(0.95 * accentMult, time + dur * 0.72);
+      env.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+      src.connect(filter);
+      filter.connect(shaper);
+      shaper.connect(env);
+      src.start(time);
+      src.stop(time + dur + 0.02);
+
+      return env;
+    }
+
+    function playHybridSynthVoice(ci, time, accentMult = 1.0) {
+      const ctx = ensureAudio();
+      const dna = voiceDNA[ci];
+      const track = TRACKS[ci];
+      const engine = track.engine;
+
+      const drift = hitDrift ? (Math.random() - 0.5) * 0.14 : 0;
+      const freq = dna.baseFreq * (1 + drift);
+      const fmRatio = dna.fmRatio * (1 + drift * 0.85);
+
+      const snapAmt = Math.min(1.6, macros.snap * accentMult);
+      const metalAmt = Math.min(1.6, macros.metal * dna.metalMix * accentMult);
+      const gritAmt = Math.min(1.6, macros.grit * accentMult);
+
+      // Engine-specific envelope & punch modifiers
+      const enginePunch = engine === "tr909" ? 1.35 : engine === "mpc1000" ? 1.2 : 1.0;
+      const decayTime = Math.max(0.03, dna.decay * (engine === "tr808" ? 1.25 : 0.82) * (0.75 + gritAmt * 0.42));
+
+      const voicePre = ctx.createGain();
+      const shaper = ctx.createWaveShaper();
+      const driveAmt = dna.drive * (0.3 + gritAmt * 1.4) * accentMult;
+      const curveMode = engine === "mpc1000" || macros.crush > 0.65
+        ? "crush"
+        : (gritAmt > 0.85 || engine === "dx7_glitch" ? "fold" : "tanh");
+      shaper.curve = getCachedCurve(driveAmt, curveMode);
+
+      const postTrim = ctx.createGain();
+      postTrim.gain.value = 0.75;
+
+      // Sharp transient click burst
+      const clickNode = triggerTransientClick(ctx, time, snapAmt * enginePunch, ci === 0 ? 2700 : 5100);
+      if (clickNode) clickNode.connect(voicePre);
+
+      if (ci === 0) {
+        // KICK / SUB (808 Boom / 909 Punch / Machinedrum FM Kick)
+        const carrier = ctx.createOscillator();
+        const mod = ctx.createOscillator();
+        const modGain = ctx.createGain();
+        const env = ctx.createGain();
+
+        carrier.type = engine === "mpc1000" ? "triangle" : "sine";
+        const startF = freq * dna.pitchDrop * (1 + snapAmt * 0.5) * enginePunch;
+        carrier.frequency.setValueAtTime(startF, time);
+        carrier.frequency.exponentialRampToValueAtTime(Math.max(28, freq), time + (engine === "tr909" ? 0.036 : 0.052));
+        carrier.frequency.exponentialRampToValueAtTime(Math.max(24, freq * 0.76), time + decayTime);
+
+        mod.type = engine === "dx7_glitch" ? "sawtooth" : "triangle";
+        mod.frequency.setValueAtTime(freq * fmRatio, time);
+        modGain.gain.setValueAtTime(dna.fmIndex * metalAmt * (engine === "md_sps1" ? 1.9 : 1.2), time);
+        modGain.gain.exponentialRampToValueAtTime(0.4, time + 0.055);
+
+        env.gain.setValueAtTime(0.98 * accentMult, time);
+        env.gain.exponentialRampToValueAtTime(0.0008, time + decayTime);
+
+        mod.connect(modGain);
+        modGain.connect(carrier.frequency);
+        carrier.connect(env);
+        env.connect(voicePre);
+
+        carrier.start(time);
+        mod.start(time);
+        carrier.stop(time + decayTime + 0.04);
+        mod.stop(time + decayTime + 0.04);
+      } else if (ci >= 1 && ci <= 4) {
+        // SNARE & PERC TOMS / FM ZAPS
+        const carrier = ctx.createOscillator();
+        const mod = ctx.createOscillator();
+        const modGain = ctx.createGain();
+        const bodyEnv = ctx.createGain();
+
+        carrier.type = ci === 1 ? "triangle" : "sine";
+        carrier.frequency.setValueAtTime(freq * dna.pitchDrop * enginePunch, time);
+        carrier.frequency.exponentialRampToValueAtTime(freq, time + 0.035);
+
+        mod.type = "sawtooth";
+        mod.frequency.setValueAtTime(freq * fmRatio, time);
+        modGain.gain.setValueAtTime(dna.fmIndex * (0.45 + metalAmt * 1.65), time);
+        modGain.gain.exponentialRampToValueAtTime(1.0, time + decayTime * 0.72);
+
+        bodyEnv.gain.setValueAtTime(0.7 * accentMult, time);
+        bodyEnv.gain.exponentialRampToValueAtTime(0.0008, time + decayTime);
+
+        mod.connect(modGain);
+        modGain.connect(carrier.frequency);
+        carrier.connect(bodyEnv);
+        bodyEnv.connect(voicePre);
+
+        carrier.start(time);
+        mod.start(time);
+        carrier.stop(time + decayTime + 0.03);
+        mod.stop(time + decayTime + 0.03);
+
+        const metalBank = triggerMetallicBank(ctx, time, freq * 2.15, decayTime * 0.9, 0.58 * accentMult, metalAmt, engine);
+        metalBank.connect(voicePre);
+
+        if (ci === 1) {
+          const noise = ctx.createBufferSource();
+          const bp = ctx.createBiquadFilter();
+          const nEnv = ctx.createGain();
+          noise.buffer = buildSharedNoiseBuffer();
+          bp.type = "bandpass";
+          bp.frequency.value = 2500 + metalAmt * 1500;
+          bp.Q.value = 1.6;
+          nEnv.gain.setValueAtTime(0.58 * accentMult, time);
+          nEnv.gain.exponentialRampToValueAtTime(0.0008, time + decayTime * 1.05);
+          noise.connect(bp);
+          bp.connect(nEnv);
+          nEnv.connect(voicePre);
+          noise.start(time);
+          noise.stop(time + decayTime + 0.04);
+        }
+      } else if (ci === 5 || ci === 6) {
+        // CLOSED / OPEN METALLIC HATS
+        const noise = ctx.createBufferSource();
+        const hp = ctx.createBiquadFilter();
+        const nEnv = ctx.createGain();
+        noise.buffer = buildSharedNoiseBuffer();
+        hp.type = "highpass";
+        hp.frequency.value = ci === 5 ? 6900 : 5400;
+        nEnv.gain.setValueAtTime(0.38 * accentMult, time);
+        nEnv.gain.exponentialRampToValueAtTime(0.0008, time + decayTime);
+        noise.connect(hp);
+        hp.connect(nEnv);
+        nEnv.connect(voicePre);
+        noise.start(time);
+        noise.stop(time + decayTime + 0.03);
+
+        const metalBank = triggerMetallicBank(ctx, time, freq, decayTime * 1.15, 0.78 * accentMult, metalAmt, engine);
+        metalBank.connect(voicePre);
+      } else if (ci === 7) {
+        // MULTI-BURST GLITCH CLAP
+        const noise = ctx.createBufferSource();
+        const bp = ctx.createBiquadFilter();
+        const cEnv = ctx.createGain();
+        noise.buffer = buildSharedNoiseBuffer();
+        bp.type = "bandpass";
+        bp.frequency.value = freq;
+        bp.Q.value = 2.3 + metalAmt * 2.5;
+
+        const gap = 0.0065 + (1 - snapAmt) * 0.006;
+        cEnv.gain.setValueAtTime(0.001, time);
+        [0, 1, 2, 3].forEach((b) => {
+          const t0 = time + b * gap;
+          cEnv.gain.setValueAtTime(0.68 * accentMult * (1 - b * 0.12), t0);
+          cEnv.gain.exponentialRampToValueAtTime(0.04, t0 + gap * 0.72);
+        });
+        cEnv.gain.exponentialRampToValueAtTime(0.0008, time + gap * 3 + decayTime);
+
+        noise.connect(bp);
+        bp.connect(cEnv);
+        cEnv.connect(voicePre);
+        noise.start(time);
+        noise.stop(time + decayTime + 0.07);
+
+        const metalBank = triggerMetallicBank(ctx, time, freq * 1.45, decayTime * 0.85, 0.52 * accentMult, metalAmt, engine);
+        metalBank.connect(voicePre);
+      }
+
+      voicePre.connect(shaper);
+      shaper.connect(postTrim);
+      return postTrim;
+    }
+
+    function triggerTrackVoice(ci, stepIdx, time, accentMult = 1.0) {
+      if (TRACKS[ci].type === "amen") {
+        return playAmenSlice(ci, stepIdx, time, accentMult);
+      }
+      return playHybridSynthVoice(ci, time, accentMult);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 8. PER-TRACK FX CHAINS -> ROUTED TO MASTER 3-BAND EQ
+    // ─────────────────────────────────────────────────────────────────────────
+    function routeWithTrackFX(fx, source, time) {
+      const ctx = ensureAudio();
+      const dest = masterBus;
+      if (!fx || !fx.name) {
+        source.connect(dest);
+        return;
+      }
+
+      switch (fx.name) {
+        case "RING MOD": {
+          const mod = ctx.createOscillator();
+          const modGain = ctx.createGain();
+          const mult = ctx.createGain();
+          mod.type = "sawtooth";
+          mod.frequency.value = fx.params.freq ?? 118;
+          modGain.gain.value = 0.85;
+          mod.connect(modGain);
+          modGain.connect(mult.gain);
+          source.connect(mult);
+          mult.connect(dest);
+          mod.start(time);
+          mod.stop(time + 0.55);
+          break;
+        }
+        case "FOLDBACK": {
+          const shaper = ctx.createWaveShaper();
+          shaper.curve = getCachedCurve(fx.params.amount ?? 60, "fold");
+          const trim = ctx.createGain();
+          trim.gain.value = 0.65;
+          source.connect(shaper);
+          shaper.connect(trim);
+          trim.connect(dest);
+          break;
+        }
+        case "BITCRUSH": {
+          const shaper = ctx.createWaveShaper();
+          shaper.curve = getCachedCurve(fx.params.amount ?? 72, "crush");
+          const bp = ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.value = fx.params.cutoff ?? 2300;
+          bp.Q.value = 1.4;
+          source.connect(shaper);
+          shaper.connect(bp);
+          bp.connect(dest);
+          break;
+        }
+        case "COMB METAL": {
+          const delay = ctx.createDelay(0.1);
+          const fb = ctx.createGain();
+          const wet = ctx.createGain();
+          delay.delayTime.value = fx.params.delayTime ?? 0.0058;
+          fb.gain.value = 0.80;
+          wet.gain.value = 0.62;
+          source.connect(dest);
+          source.connect(delay);
+          delay.connect(fb);
+          fb.connect(delay);
+          delay.connect(wet);
+          wet.connect(dest);
+          break;
+        }
+        case "STUTTER": {
+          const gate = ctx.createGain();
+          const rate = fx.params.rate ?? 0.016;
+          gate.gain.setValueAtTime(1, time);
+          for (let i = 1; i <= 6; i++) {
+            gate.gain.setValueAtTime(i % 2 === 0 ? 1 : 0.02, time + i * rate);
+          }
+          gate.gain.exponentialRampToValueAtTime(0.001, time + 0.25);
+          source.connect(gate);
+          gate.connect(dest);
+          break;
+        }
+        case "SLAP ECHO": {
+          const delay = ctx.createDelay(0.5);
+          const fb = ctx.createGain();
+          const wet = ctx.createGain();
+          delay.delayTime.value = fx.params.time ?? 0.068;
+          fb.gain.value = fx.params.fb ?? 0.48;
+          wet.gain.value = 0.55;
+          source.connect(dest);
+          source.connect(delay);
+          delay.connect(fb);
+          fb.connect(delay);
+          delay.connect(wet);
+          wet.connect(dest);
+          break;
+        }
+        case "FREQ SHIFT": {
+          const bq = ctx.createBiquadFilter();
+          bq.type = "peaking";
+          bq.frequency.setValueAtTime(fx.params.startFreq ?? 3400, time);
+          bq.frequency.exponentialRampToValueAtTime(fx.params.endFreq ?? 380, time + 0.13);
+          bq.Q.value = 6.5;
+          bq.gain.value = 14;
+          source.connect(bq);
+          bq.connect(dest);
+          break;
+        }
+        default:
+          source.connect(dest);
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 9. SCHEDULER WITH IDM RATCHET BURSTS & AUDIO-LOCKED PLAYHEAD
+    // ─────────────────────────────────────────────────────────────────────────
+    function scheduleStep(stepNumber, time) {
+      const anySolo = soloed.some(Boolean);
+      const secondsPerStep = 60.0 / tempo / 4;
+
+      TRACKS.forEach((tr, ci) => {
+        const val = pattern[ci][stepNumber];
+        const audible = !muted[ci] && (!anySolo || soloed[ci]);
+        if (val > 0 && audible) {
+          if (val === 3) {
+            // 3x = IDM RATCHET BURST (3 or 4 micro-subdivided hits inside one 16th step)
+            const subHits = Math.random() < 0.5 ? 3 : 4;
+            const subDt = secondsPerStep / subHits;
+            for (let r = 0; r < subHits; r++) {
+              const rTime = time + r * subDt;
+              const rAccent = 0.75 + (r / subHits) * 0.65;
+              const src = triggerTrackVoice(ci, stepNumber, rTime, rAccent);
+              if (src) routeWithTrackFX(trackFX[ci], src, rTime);
+            }
+          } else {
+            const accentMult = val === 2 ? 1.45 : 1.0;
+            const src = triggerTrackVoice(ci, stepNumber, time, accentMult);
+            if (src) routeWithTrackFX(trackFX[ci], src, time);
+          }
+        }
+      });
+
+      const delayMs = Math.max(0, (time - audioCtx.currentTime) * 1000);
+      setTimeout(() => {
+        if (isPlaying) highlightPlayhead(stepNumber);
+      }, delayMs);
+    }
+
+    function advanceStep() {
+      const secondsPerStep = 60.0 / tempo / 4;
+      const swingOffset = currentStep % 2 === 1 ? secondsPerStep * macros.swing : 0;
+      nextNoteTime += secondsPerStep + (currentStep % 2 === 0 ? swingOffset : -swingOffset);
+      currentStep = (currentStep + 1) % STEPS;
+    }
+
+    function schedulerLoop() {
+      while (nextNoteTime < audioCtx.currentTime + scheduleAhead) {
+        scheduleStep(currentStep, nextNoteTime);
+        advanceStep();
+      }
+      timerID = setTimeout(schedulerLoop, lookahead);
+    }
+
+    function highlightPlayhead(step) {
+      document.querySelectorAll(".step-cell.playhead").forEach((el) => el.classList.remove("playhead"));
+      document.querySelectorAll(`.step-cell[data-step="${step}"]`).forEach((el) => el.classList.add("playhead"));
+    }
+
+    function play() {
+      ensureAudio();
+      if (isPlaying) return;
+      isPlaying = true;
+      currentStep = 0;
+      nextNoteTime = audioCtx.currentTime + 0.04;
+      document.getElementById("btn-play").classList.add("active");
+      schedulerLoop();
+    }
+
+    function stop() {
+      isPlaying = false;
+      clearTimeout(timerID);
+      document.getElementById("btn-play").classList.remove("active");
+      document.querySelectorAll(".step-cell.playhead").forEach((el) => el.classList.remove("playhead"));
+    }
+
+    function clearAllSteps() {
+      pattern.forEach((row) => row.fill(0));
+      document.querySelectorAll(".step-cell").forEach((el) => el.classList.remove("s1", "s2", "s3"));
+      logTelemetry("PATTERN MATRIX CLEARED.");
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 10. REC SESSION (1/2/3/4 BARS -> 16-BIT MONO 44100Hz WAV)
+    // ─────────────────────────────────────────────────────────────────────────
+    const TARGET_SR = 44100;
+    let recScriptNode = null;
+    let recNullSink = null;
+    let isRecording = false;
+    let recTargetSamples = 0;
+    let recCapturedSamples = 0;
+    let recBuffers = [];
+    let exportWavBlob = null;
+    let exportFileName = "tr-666-zed-session.wav";
+    let autoStartedForRec = false;
+
+    function setupSessionRecorderTap() {
+      if (!audioCtx || !brickwallLimiterNode || recScriptNode) return;
+      // Tap directly post -6dB Brickwall Limiter
+      recScriptNode = audioCtx.createScriptProcessor(2048, 2, 1);
+      recNullSink = audioCtx.createGain();
+      recNullSink.gain.value = 0;
+
+      recScriptNode.onaudioprocess = (e) => {
+        if (!isRecording) return;
+        const ch0 = e.inputBuffer.getChannelData(0);
+        const ch1 = e.inputBuffer.numberOfChannels > 1 ? e.inputBuffer.getChannelData(1) : ch0;
+        const rem = recTargetSamples - recCapturedSamples;
+        if (rem <= 0) {
+          finalizeRecording();
+          return;
+        }
+        const take = Math.min(ch0.length, rem);
+        const mono = new Float32Array(take);
+        for (let i = 0; i < take; i++) mono[i] = 0.5 * (ch0[i] + ch1[i]);
+        recBuffers.push(mono);
+        recCapturedSamples += take;
+
+        const pct = Math.min(100, (recCapturedSamples / recTargetSamples) * 100);
+        document.getElementById("rec-progress-fill").style.width = pct.toFixed(1) + "%";
+
+        if (recCapturedSamples >= recTargetSamples) finalizeRecording();
+      };
+
+      brickwallLimiterNode.connect(recScriptNode);
+      recScriptNode.connect(recNullSink);
+      recNullSink.connect(audioCtx.destination);
+    }
+
+    function resampleLinear(samples, srcRate, dstRate) {
+      if (srcRate === dstRate) return samples;
+      const ratio = srcRate / dstRate;
+      const outLen = Math.max(1, Math.round(samples.length / ratio));
+      const out = new Float32Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const pos = i * ratio;
+        const idx = Math.floor(pos);
+        const frac = pos - idx;
+        const s0 = samples[idx] || 0;
+        const s1 = samples[idx + 1] !== undefined ? samples[idx + 1] : s0;
+        out[i] = s0 + frac * (s1 - s0);
+      }
+      return out;
+    }
+
+    function build16BitMonoWav(floatSamples, sampleRate = 44100) {
+      const n = floatSamples.length;
+      const dataBytes = n * 2;
+      const buf = new ArrayBuffer(44 + dataBytes);
+      const view = new DataView(buf);
+      const putStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+
+      putStr(0, "RIFF");
+      view.setUint32(4, 36 + dataBytes, true);
+      putStr(8, "WAVE");
+      putStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);          // PCM
+      view.setUint16(22, 1, true);          // Mono
+      view.setUint32(24, sampleRate, true); // 44100 Hz
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);         // 16-bit
+      putStr(36, "data");
+      view.setUint32(40, dataBytes, true);
+
+      let off = 44;
+      for (let i = 0; i < n; i++) {
+        const clamped = Math.max(-1, Math.min(1, floatSamples[i]));
+        view.setInt16(off, clamped < 0 ? Math.round(clamped * 0x8000) : Math.round(clamped * 0x7fff), true);
+        off += 2;
+      }
+      return new Blob([buf], { type: "audio/wav" });
+    }
+
+    function startSessionRecording() {
+      const ctx = ensureAudio();
+      setupSessionRecorderTap();
+      if (isRecording) {
+        finalizeRecording();
+        return;
+      }
+
+      const bars = parseInt(document.getElementById("rec-bars").value, 10) || 2;
+      const totalSec = bars * (60.0 / tempo) * 4;
+      recTargetSamples = Math.round(totalSec * ctx.sampleRate);
+      recCapturedSamples = 0;
+      recBuffers = [];
+      exportWavBlob = null;
+
+      const btnRec = document.getElementById("btn-rec-session");
+      const btnExp = document.getElementById("btn-export-wav");
+      btnExp.disabled = true;
+      btnExp.classList.remove("active");
+      document.getElementById("rec-progress-fill").style.width = "0%";
+      btnRec.classList.add("recording");
+      btnRec.innerHTML = `<span class="rec-dot"></span>REC ${bars} BAR${bars > 1 ? "S" : ""}...`;
+      document.getElementById("rec-status-text").textContent =
+        `CAPTURING ${bars} BAR${bars > 1 ? "S" : ""} (${totalSec.toFixed(2)}s @ ${tempo} BPM)...`;
+
+      if (!isPlaying) {
+        autoStartedForRec = true;
+        play();
+      } else {
+        autoStartedForRec = false;
+        currentStep = 0;
+      }
+      isRecording = true;
+    }
+
+    function finalizeRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+      if (autoStartedForRec) {
+        stop();
+        autoStartedForRec = false;
+      }
+
+      const btnRec = document.getElementById("btn-rec-session");
+      const btnExp = document.getElementById("btn-export-wav");
+      btnRec.classList.remove("recording");
+      btnRec.innerHTML = `<span class="rec-dot"></span>REC SESSION`;
+
+      if (recCapturedSamples === 0) return;
+
+      const merged = new Float32Array(recCapturedSamples);
+      let offset = 0;
+      for (const b of recBuffers) {
+        merged.set(b, offset);
+        offset += b.length;
+      }
+
+      const resampled = resampleLinear(merged, audioCtx.sampleRate, TARGET_SR);
+      exportWavBlob = build16BitMonoWav(resampled, TARGET_SR);
+
+      const bars = parseInt(document.getElementById("rec-bars").value, 10) || 2;
+      const kb = (exportWavBlob.size / 1024).toFixed(1);
+      exportFileName = `tr-666-zed-${tempo}bpm-${bars}bars-44k16m.wav`;
+
+      document.getElementById("rec-progress-fill").style.width = "100%";
+      document.getElementById("rec-status-text").textContent =
+        `WAV READY: ${bars} BAR${bars > 1 ? "S" : ""} (${kb} KB · 16-BIT MONO 44.1kHz)`;
+      btnExp.disabled = false;
+      btnExp.classList.add("active");
+      logTelemetry(`SESSION CAPTURED (${kb} KB) -> CLICK EXPORT WAV.`);
+    }
+
+    function downloadWav() {
+      if (!exportWavBlob) return;
+      const url = URL.createObjectURL(exportWavBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = exportFileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 200);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 11. AMBIENT SPACE DRONE SYNTH LEAD
+    // ─────────────────────────────────────────────────────────────────────────
+    const DRONE_CHORDS = {
+      sub:     [-12, 0, 12, 24],
+      fifth:   [-12, 0, 7, 19],
+      min9:    [-12, 0, 3, 7, 14],
+      sus4:    [-12, 0, 5, 7, 12],
+      tritone: [-12, 0, 6, 12, 13]
+    };
+
+    const drone = {
+      active: false,
+      rootFreq: 65.41,
+      chord: "min9",
+      level: 0.38,
+      detune: 26,
+      cutoff: 880,
+      space: 0.76,
+      lfoRate: 0.09,
+      warmth: 0.35
+    };
+
+    let droneGraph = null;
+
+    function makeSpaceIR(ctx, sec = 3.2) {
+      const len = Math.floor(ctx.sampleRate * sec);
+      const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = ir.getChannelData(c);
+        for (let i = 0; i < len; i++) {
+          const t = i / len;
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.5);
+        }
+      }
+      return ir;
+    }
+
+    function initDroneGraph() {
+      const ctx = ensureAudio();
+      if (droneGraph) return droneGraph;
+
+      const voiceBus = ctx.createGain();
+      voiceBus.gain.value = 0.52;
+
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = getCachedCurve(16, "tanh");
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = drone.cutoff;
+      filter.Q.value = 3.0;
+
+      const fLfo = ctx.createOscillator();
+      fLfo.frequency.value = drone.lfoRate;
+      const fDepth = ctx.createGain();
+      fDepth.gain.value = drone.cutoff * 0.4;
+      fLfo.connect(fDepth);
+      fDepth.connect(filter.frequency);
+      fLfo.start();
+
+      const pLfo = ctx.createOscillator();
+      pLfo.type = "triangle";
+      pLfo.frequency.value = drone.lfoRate * 0.65;
+      const pDepth = ctx.createGain();
+      pDepth.gain.value = 5;
+      pLfo.connect(pDepth);
+      pLfo.start();
+
+      const dry = ctx.createGain();
+      dry.gain.value = 0.45;
+      const conv = ctx.createConvolver();
+      conv.buffer = makeSpaceIR(ctx, 3.2);
+      const wet = ctx.createGain();
+      wet.gain.value = drone.space * 0.85;
+
+      const outGain = ctx.createGain();
+      outGain.gain.value = 0.0001;
+
+      voiceBus.connect(shaper);
+      shaper.connect(filter);
+      filter.connect(dry);
+      dry.connect(outGain);
+      filter.connect(conv);
+      conv.connect(wet);
+      wet.connect(outGain);
+      outGain.connect(masterBus);
+
+      droneGraph = { voiceBus, shaper, filter, fLfo, fDepth, pLfo, pDepth, dry, wet, outGain, oscs: [] };
+      rebuildDroneVoices();
+      return droneGraph;
+    }
+
+    function rebuildDroneVoices() {
+      if (!audioCtx || !droneGraph) return;
+      const now = audioCtx.currentTime;
+      droneGraph.oscs.forEach(({ osc, g }) => {
+        try { g.gain.setTargetAtTime(0.0001, now, 0.08); osc.stop(now + 0.3); } catch (_) {}
+      });
+      droneGraph.oscs = [];
+
+      const intervals = DRONE_CHORDS[drone.chord] || DRONE_CHORDS.min9;
+      intervals.forEach((semi, idx) => {
+        const f = drone.rootFreq * Math.pow(2, semi / 12);
+        const count = idx === 0 ? 1 : 2;
+        for (let p = 0; p < count; p++) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = idx === 0 ? "triangle" : (p === 0 ? "sawtooth" : "triangle");
+          osc.frequency.setValueAtTime(f, now);
+          const spread = p === 0 ? -1 : 1;
+          osc.detune.setValueAtTime(idx === 0 ? 0 : spread * drone.detune, now);
+          if (idx > 0) droneGraph.pDepth.connect(osc.detune);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.setTargetAtTime(idx === 0 ? 0.3 : 0.14, now, 0.25);
+          osc.connect(g);
+          g.connect(droneGraph.voiceBus);
+          osc.start(now);
+          droneGraph.oscs.push({ osc, g, semi, spread, idx });
+        }
+      });
+    }
+
+    function updateDrone() {
+      if (!audioCtx || !droneGraph) return;
+      const now = audioCtx.currentTime;
+      droneGraph.filter.frequency.setTargetAtTime(drone.cutoff, now, 0.05);
+      droneGraph.fLfo.frequency.setTargetAtTime(drone.lfoRate, now, 0.05);
+      droneGraph.fDepth.gain.setTargetAtTime(drone.cutoff * 0.4, now, 0.05);
+      droneGraph.wet.gain.setTargetAtTime(drone.space * 0.85, now, 0.05);
+      droneGraph.shaper.curve = getCachedCurve(4 + drone.warmth * 36, "tanh");
+      droneGraph.oscs.forEach((o) => {
+        o.osc.frequency.setTargetAtTime(drone.rootFreq * Math.pow(2, o.semi / 12), now, 0.06);
+        o.osc.detune.setTargetAtTime(o.idx === 0 ? 0 : o.spread * drone.detune, now, 0.06);
+      });
+      droneGraph.outGain.gain.setTargetAtTime(drone.active ? Math.max(0.0001, drone.level * 0.68) : 0.0001, now, 0.3);
+    }
+
+    function toggleDrone(force) {
+      ensureAudio();
+      initDroneGraph();
+      drone.active = typeof force === "boolean" ? force : !drone.active;
+      const btn = document.getElementById("btn-drone-toggle");
+      btn.textContent = drone.active ? "DRONE: ON" : "DRONE: OFF";
+      btn.classList.toggle("active", drone.active);
+      updateDrone();
+      logTelemetry(drone.active ? `AMBIENT SPACE DRONE ENGAGED (${drone.chord.toUpperCase()}).` : "AMBIENT SPACE DRONE STANDBY.");
+    }
+
+    function mutateDrone() {
+      const rSel = document.getElementById("dr-root");
+      const cSel = document.getElementById("dr-chord");
+      rSel.selectedIndex = Math.floor(Math.random() * rSel.options.length);
+      cSel.selectedIndex = Math.floor(Math.random() * cSel.options.length);
+      drone.rootFreq = parseFloat(rSel.value);
+      drone.chord = cSel.value;
+      drone.detune = Math.round(10 + Math.random() * 45);
+      drone.cutoff = Math.round(300 + Math.random() * 2400);
+      drone.space = +(0.5 + Math.random() * 0.5).toFixed(2);
+      document.getElementById("dr-det").value = drone.detune;
+      document.getElementById("v-dr-det").textContent = `${drone.detune} ct`;
+      document.getElementById("dr-cut").value = drone.cutoff;
+      document.getElementById("v-dr-cut").textContent = `${drone.cutoff} Hz`;
+      document.getElementById("dr-spc").value = Math.round(drone.space * 100);
+      document.getElementById("v-dr-spc").textContent = `${Math.round(drone.space * 100)}%`;
+      document.getElementById("v-dr-note").textContent = rSel.options[rSel.selectedIndex].text.split("·")[0].trim();
+      document.getElementById("v-dr-chord").textContent = drone.chord.toUpperCase();
+      if (!drone.active) toggleDrone(true);
+      else { rebuildDroneVoices(); updateDrone(); }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 12. BUILD UI MATRIX & AMEN ONESHOT PADS
+    // ─────────────────────────────────────────────────────────────────────────
+    const seqContainer = document.getElementById("sequencer-rows");
+
+    function refreshMuteSolo() {
+      const anySolo = soloed.some(Boolean);
+      TRACKS.forEach((_, ci) => {
+        const mEl = document.querySelector(`.mute-btn[data-ci="${ci}"]`);
+        const sEl = document.querySelector(`.solo-btn[data-ci="${ci}"]`);
+        mEl.classList.toggle("muted", muted[ci] || (anySolo && !soloed[ci]));
+        sEl.classList.toggle("soloed", soloed[ci]);
+      });
+    }
+
+    function updateTrackSubtext(ci) {
+      const fx = trackFX[ci].name;
+      const subEl = document.getElementById(`sub-${ci}`);
+      if (TRACKS[ci].type === "amen") {
+        subEl.textContent = fx ? `${fx} · 8-SLICE` : "MPC-1K AMEN CHOP";
+      } else {
+        const r = `FM ${voiceDNA[ci].fmRatio.toFixed(2)}x`;
+        subEl.textContent = fx ? `${fx} · ${r}` : r;
+      }
+    }
+
+    TRACKS.forEach((tr, ci) => {
+      const row = document.createElement("div");
+      row.className = "channel-row" + (tr.type === "amen" ? " amen-row" : "");
+
+      const info = document.createElement("div");
+      info.className = "ch-info";
+      info.title = "Click to audition & mutate track";
+      info.innerHTML = `<span class="ch-name">${tr.name}</span><span class="ch-sub" id="sub-${ci}"></span>`;
+      info.addEventListener("click", () => {
+        const ctx = ensureAudio();
+        if (tr.type === "synth") mutateVoiceDNA(ci, 0.45);
+        const src = triggerTrackVoice(ci, Math.floor(Math.random() * 16), ctx.currentTime + 0.005, 1.25);
+        if (src) routeWithTrackFX(trackFX[ci], src, ctx.currentTime + 0.005);
+      });
+
+      const engSel = document.createElement("select");
+      engSel.className = "ch-engine-sel";
+      const opts = tr.type === "amen" ? ENGINE_OPTIONS_AMEN : ENGINE_OPTIONS_SYNTH;
+      opts.forEach((o) => {
+        const opt = document.createElement("option");
+        opt.value = o.val;
+        opt.textContent = o.label;
+        if (o.val === tr.engine) opt.selected = true;
+        engSel.appendChild(opt);
+      });
+      engSel.addEventListener("change", (e) => {
+        TRACKS[ci].engine = e.target.value;
+        logTelemetry(`${tr.name} SWITCHED TO ${e.target.value.toUpperCase()}.`);
+      });
+
+      const mBtn = document.createElement("button");
+      mBtn.className = "sq-btn mute-btn";
+      mBtn.dataset.ci = ci;
+      mBtn.textContent = "M";
+      mBtn.addEventListener("click", () => { muted[ci] = !muted[ci]; refreshMuteSolo(); });
+
+      const sBtn = document.createElement("button");
+      sBtn.className = "sq-btn solo-btn";
+      sBtn.dataset.ci = ci;
+      sBtn.textContent = "S";
+      sBtn.addEventListener("click", () => { soloed[ci] = !soloed[ci]; refreshMuteSolo(); });
+
+      const stepsBox = document.createElement("div");
+      stepsBox.className = "steps-grid";
+      for (let s = 0; s < STEPS; s++) {
+        const cell = document.createElement("div");
+        cell.className = "step-cell";
+        cell.dataset.ci = ci;
+        cell.dataset.step = s;
+        if (tr.type === "amen") {
+          const slIdx = amenStepSlice[ci === 8 ? 0 : 1][s];
+          cell.title = `Amen Slice: ${AMEN_SLICES[slIdx].name} (Click cycles Hit / Accent / Ratchet / Off)`;
+        }
+        cell.addEventListener("click", () => {
+          pattern[ci][s] = (pattern[ci][s] + 1) % 4;
+          if (tr.type === "amen" && pattern[ci][s] === 1) {
+            // Cycle slice variation when activating an Amen step
+            const rowIdx = ci === 8 ? 0 : 1;
+            amenStepSlice[rowIdx][s] = (amenStepSlice[rowIdx][s] + 1) % AMEN_SLICES.length;
+            cell.title = `Amen Slice: ${AMEN_SLICES[amenStepSlice[rowIdx][s]].name}`;
+          }
+          renderCell(cell, pattern[ci][s]);
+        });
+        stepsBox.appendChild(cell);
+      }
+
+      row.append(info, engSel, mBtn, sBtn, stepsBox);
+      seqContainer.appendChild(row);
+      updateTrackSubtext(ci);
+    });
+
+    function renderCell(el, val) {
+      el.classList.remove("s1", "s2", "s3");
+      if (val === 1) el.classList.add("s1");
+      if (val === 2) el.classList.add("s2");
+      if (val === 3) el.classList.add("s3");
+    }
+
+    function syncMatrixUI() {
+      document.querySelectorAll(".step-cell").forEach((el) => {
+        renderCell(el, pattern[+el.dataset.ci][+el.dataset.step]);
+      });
+    }
+
+    // Build 8 Interactive MPC-1000 Style Amen Break Oneshot Trigger Pads
+    const amenPadsBar = document.getElementById("amen-pads-bar");
+    AMEN_SLICES.forEach((slice, idx) => {
+      const pad = document.createElement("div");
+      pad.className = "amen-pad";
+      pad.innerHTML = `<span>${slice.code}</span><span>${slice.name}</span>`;
+      pad.addEventListener("click", () => {
+        const ctx = ensureAudio();
+        buildAmenSliceBuffers();
+        amenStepSlice[0][currentStep] = idx;
+        const src = playAmenSlice(8, currentStep, ctx.currentTime + 0.002, 1.2);
+        if (src) routeWithTrackFX(trackFX[8], src, ctx.currentTime + 0.002);
+        pad.classList.add("hit");
+        setTimeout(() => pad.classList.remove("hit"), 120);
+      });
+      amenPadsBar.appendChild(pad);
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 13. PERMUTATION, HYBRID PRESETS & CHAOS GENERATORS
+    // ─────────────────────────────────────────────────────────────────────────
+    function mutateVoiceDNA(ci, amt = 1.0) {
+      if (TRACKS[ci].type !== "synth") return;
+      const ranges = [
+        [40, 72], [150, 260], [72, 130], [125, 225],
+        [200, 390], [4500, 7600], [3800, 6500], [980, 2100]
+      ];
+      const [lo, hi] = ranges[ci];
+      const tf = lo + Math.random() * (hi - lo);
+      voiceDNA[ci].baseFreq = voiceDNA[ci].baseFreq * (1 - amt) + tf * amt;
+      voiceDNA[ci].fmRatio = +(1.15 + Math.random() * 2.9).toFixed(3);
+      voiceDNA[ci].fmIndex = Math.round(140 + Math.random() * 390);
+      voiceDNA[ci].pitchDrop = +(1.15 + Math.random() * 2.5).toFixed(2);
+      voiceDNA[ci].drive = Math.round(32 + Math.random() * 58);
+      voiceDNA[ci].metalMix = +(0.45 + Math.random() * 0.55).toFixed(2);
+      updateTrackSubtext(ci);
+    }
+
+    function permutateVoices() {
+      kitSeed++;
+      TRACKS.forEach((_, ci) => mutateVoiceDNA(ci, 1.0));
+      // Also shuffle Amen Break slice assignments across the 16 steps
+      for (let r = 0; r < 2; r++) {
+        for (let s = 0; s < 16; s++) {
+          amenStepSlice[r][s] = Math.floor(Math.random() * AMEN_SLICES.length);
+        }
+      }
+      document.getElementById("seed-tag").textContent = `SEED #${String(kitSeed).padStart(2, "0")}`;
+      logTelemetry(`VOICES & AMEN SLICES PERMUTATED (SEED #${kitSeed}).`);
+    }
+
+    function permutateGroove() {
+      const densities = [0.28, 0.22, 0.16, 0.20, 0.22, 0.42, 0.16, 0.18, 0.36, 0.28];
+      TRACKS.forEach((tr, ci) => {
+        for (let s = 0; s < STEPS; s++) {
+          const boost = s % 4 === 0 ? 0.14 : 0;
+          if (Math.random() < densities[ci] + boost) {
+            const roll = Math.random();
+            if (roll < macros.ratchet * 0.45) pattern[ci][s] = 3;
+            else if (roll < 0.35) pattern[ci][s] = 2;
+            else pattern[ci][s] = 1;
+          } else {
+            pattern[ci][s] = 0;
+          }
+        }
+      });
+      pattern[0][0] = 2;
+      syncMatrixUI();
+      logTelemetry("IDM GROOVE & RATCHETS PERMUTATED.");
+    }
+
+    function mutateFX() {
+      const activeList = [];
+      TRACKS.forEach((tr, ci) => {
+        if (Math.random() < 0.68) {
+          const name = FX_LIST[Math.floor(Math.random() * FX_LIST.length)];
+          const params = {
+            freq: 60 + Math.random() * 230,
+            amount: 35 + Math.random() * 60,
+            cutoff: 1200 + Math.random() * 2600,
+            delayTime: 0.003 + Math.random() * 0.008,
+            rate: 0.012 + Math.random() * 0.02,
+            time: 0.045 + Math.random() * 0.08,
+            fb: 0.35 + Math.random() * 0.35,
+            startFreq: 1900 + Math.random() * 3000,
+            endFreq: 250 + Math.random() * 550
+          };
+          trackFX[ci] = { name, params };
+          activeList.push(`${ci + 1}:${name}`);
+        } else {
+          trackFX[ci] = { name: null, params: {} };
+        }
+        updateTrackSubtext(ci);
+      });
+      logTelemetry(activeList.length ? `FX MUTATION: ${activeList.slice(0, 4).join(", ")}...` : "FX MUTATION: DRY BYPASS.");
+    }
+
+    // Hybrid Emulation Macro Preset Switcher
+    document.getElementById("hybrid-preset").addEventListener("change", (e) => {
+      const preset = e.target.value;
+      const selects = document.querySelectorAll(".ch-engine-sel");
+      if (preset === "zed666") {
+        const defaults = ["tr808", "tr909", "md_sps1", "dx7_glitch", "md_sps1", "tr909", "mpc1000", "tr808", "mpc1000", "sp1200"];
+        defaults.forEach((eng, i) => { TRACKS[i].engine = eng; selects[i].value = eng; });
+      } else {
+        TRACKS.forEach((tr, i) => {
+          const targetEng = tr.type === "amen"
+            ? (preset === "mpc1000" ? "mpc1000" : preset === "tr909" ? "s950" : "sp1200")
+            : preset;
+          tr.engine = targetEng;
+          selects[i].value = targetEng;
+        });
+      }
+      logTelemetry(`HYBRID EMULATION LOADED: ${preset.toUpperCase()}.`);
+    });
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 14. EVENT LISTENERS
+    // ─────────────────────────────────────────────────────────────────────────
+    document.getElementById("btn-play").addEventListener("click", play);
+    document.getElementById("btn-stop").addEventListener("click", stop);
+    document.getElementById("btn-clear").addEventListener("click", clearAllSteps);
+    document.getElementById("btn-perm-voices").addEventListener("click", permutateVoices);
+    document.getElementById("btn-perm-pattern").addEventListener("click", permutateGroove);
+    document.getElementById("btn-fx-chaos").addEventListener("click", mutateFX);
+
+    const driftBtn = document.getElementById("btn-hit-drift");
+    driftBtn.addEventListener("click", () => {
+      hitDrift = !hitDrift;
+      driftBtn.textContent = hitDrift ? "DRIFT: ON" : "DRIFT: OFF";
+      driftBtn.classList.toggle("active", hitDrift);
+    });
+
+    document.getElementById("tempo").addEventListener("input", (e) => {
+      tempo = parseInt(e.target.value, 10);
+      document.getElementById("bpm-display").textContent = tempo;
+    });
+
+    // REC SESSION & WAV Export
+    document.getElementById("btn-rec-session").addEventListener("click", startSessionRecording);
+    document.getElementById("btn-export-wav").addEventListener("click", downloadWav);
+
+    // IDM Macros
+    const bindMacro = (id, key, lblId, suffix = "%") => {
+      document.getElementById(id).addEventListener("input", (e) => {
+        macros[key] = parseFloat(e.target.value) / 100;
+        document.getElementById(lblId).textContent = `${e.target.value}${suffix}`;
+      });
+    };
+    bindMacro("m-snap", "snap", "v-snap");
+    bindMacro("m-metal", "metal", "v-metal");
+    bindMacro("m-grit", "grit", "v-grit");
+    bindMacro("m-crush", "crush", "v-crush");
+    bindMacro("m-swing", "swing", "v-swing");
+    bindMacro("m-ratchet", "ratchet", "v-ratchet");
+
+    // 3-Band Master EQ
+    const bindEQ = (id, key, lblId, unit) => {
+      document.getElementById(id).addEventListener("input", (e) => {
+        const val = parseFloat(e.target.value);
+        masterParams[key] = val;
+        const sign = unit === " dB" && val > 0 ? "+" : "";
+        document.getElementById(lblId).textContent =
+          unit === " kHz" ? `${(val / 1000).toFixed(1)} kHz` : `${sign}${val}${unit}`;
+        updateMasterChain();
+      });
+    };
+    bindEQ("eq-low", "eqLow", "v-eq-low", " dB");
+    bindEQ("eq-mid", "eqMid", "v-eq-mid", " dB");
+    bindEQ("eq-high", "eqHigh", "v-eq-high", " dB");
+    bindEQ("eq-lf", "eqLowFreq", "v-eq-lf", " Hz");
+    bindEQ("eq-mf", "eqMidFreq", "v-eq-mf", " kHz");
+    bindEQ("eq-hf", "eqHighFreq", "v-eq-hf", " kHz");
+
+    // Compressor & -6dB Limiter
+    document.getElementById("comp-th").addEventListener("input", (e) => {
+      masterParams.compThresh = parseFloat(e.target.value);
+      document.getElementById("v-comp-th").textContent = `${masterParams.compThresh} dB`;
+      updateMasterChain();
+    });
+    document.getElementById("comp-rat").addEventListener("input", (e) => {
+      masterParams.compRatio = parseFloat(e.target.value);
+      document.getElementById("v-comp-rat").textContent = `${masterParams.compRatio.toFixed(1)}:1`;
+      updateMasterChain();
+    });
+    document.getElementById("lim-ceil").addEventListener("input", (e) => {
+      masterParams.limCeil = parseFloat(e.target.value);
+      document.getElementById("v-lim-ceil").textContent = `${masterParams.limCeil.toFixed(1)} dB`;
+      updateMasterChain();
+    });
+    document.getElementById("bus-drive").addEventListener("input", (e) => {
+      masterParams.busDrive = parseFloat(e.target.value) / 100;
+      document.getElementById("v-bus-drive").textContent = `${e.target.value}%`;
+      updateMasterChain();
+    });
+
+    // Drone Controls
+    document.getElementById("btn-drone-toggle").addEventListener("click", () => toggleDrone());
+    document.getElementById("btn-drone-mutate").addEventListener("click", mutateDrone);
+    document.getElementById("dr-root").addEventListener("change", (e) => {
+      drone.rootFreq = parseFloat(e.target.value);
+      document.getElementById("v-dr-note").textContent = e.target.options[e.target.selectedIndex].text.split("·")[0].trim();
+      updateDrone();
+    });
+    document.getElementById("dr-chord").addEventListener("change", (e) => {
+      drone.chord = e.target.value;
+      document.getElementById("v-dr-chord").textContent = drone.chord.toUpperCase();
+      if (droneGraph) { rebuildDroneVoices(); updateDrone(); }
+    });
+    document.getElementById("dr-lvl").addEventListener("input", (e) => {
+      drone.level = parseFloat(e.target.value) / 100;
+      document.getElementById("v-dr-lvl").textContent = `${e.target.value}%`;
+      updateDrone();
+    });
+    document.getElementById("dr-det").addEventListener("input", (e) => {
+      drone.detune = parseFloat(e.target.value);
+      document.getElementById("v-dr-det").textContent = `${e.target.value} ct`;
+      updateDrone();
+    });
+    document.getElementById("dr-cut").addEventListener("input", (e) => {
+      drone.cutoff = parseFloat(e.target.value);
+      document.getElementById("v-dr-cut").textContent = `${e.target.value} Hz`;
+      updateDrone();
+    });
+    document.getElementById("dr-spc").addEventListener("input", (e) => {
+      drone.space = parseFloat(e.target.value) / 100;
+      document.getElementById("v-dr-spc").textContent = `${e.target.value}%`;
+      updateDrone();
+    });
+    document.getElementById("dr-lfo").addEventListener("input", (e) => {
+      drone.lfoRate = parseFloat(e.target.value);
+      document.getElementById("v-dr-lfo").textContent = `${drone.lfoRate.toFixed(2)} Hz`;
+      updateDrone();
+    });
+    document.getElementById("dr-wrm").addEventListener("input", (e) => {
+      drone.warmth = parseFloat(e.target.value) / 100;
+      document.getElementById("v-dr-wrm").textContent = `${e.target.value}%`;
+      updateDrone();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && document.activeElement.tagName !== "SELECT") {
+        e.preventDefault();
+        isPlaying ? stop() : play();
+      }
+    });
+
+    // Seed an immediate IDM + Amen Break hybrid groove
+    (function seedInitialGroove() {
+      pattern[0][0] = 2; pattern[0][6] = 1; pattern[0][10] = 2; pattern[0][14] = 1;
+      pattern[1][4] = 2; pattern[1][12] = 2; pattern[1][15] = 3;
+      pattern[3][7] = 1; pattern[3][13] = 2;
+      [0, 2, 4, 6, 8, 10, 12, 14].forEach((s) => { pattern[5][s] = s % 4 === 2 ? 2 : 1; });
+      // Amen Break Slice Track A & B
+      pattern[8][0] = 2; pattern[8][2] = 1; pattern[8][4] = 2; pattern[8][7] = 1;
+      pattern[8][8] = 1; pattern[8][10] = 2; pattern[8][12] = 1; pattern[8][14] = 3;
+      pattern[9][3] = 1; pattern[9][9] = 2; pattern[9][15] = 2;
+      syncMatrixUI();
+    })();
+  </script>
+</body>
+</html>
